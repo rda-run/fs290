@@ -1,0 +1,5 @@
+DROP TABLE IF EXISTS buckets_cache;
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS settings;

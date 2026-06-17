@@ -1,0 +1,25 @@
+[Unit]
+Description=FS290 — S3 Bucket Manager
+Documentation=https://github.com/your-org/fs290
+After=network.target
+
+[Service]
+Type=simple
+User=fs290
+Group=fs290
+ExecStart=/usr/bin/fs290 --config /etc/fs290.yaml
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=fs290
+
+# Security hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/fs290
+
+[Install]
+WantedBy=multi-user.target

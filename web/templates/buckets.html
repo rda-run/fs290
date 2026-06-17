@@ -1,0 +1,102 @@
+{{template "layout" .}}
+
+{{define "title"}}Buckets — FS290{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i data-lucide="database" style="width:20px;height:20px;color:var(--color-green);vertical-align:middle;margin-right:.4rem;"></i>
+      S3 Buckets
+    </h1>
+    <p class="page-subtitle">Browse and manage your S3 buckets</p>
+  </div>
+
+  <form method="POST" action="/buckets/refresh">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <button type="submit" class="btn btn-ghost">
+      <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i>
+      Refresh Cache
+    </button>
+  </form>
+</div>
+
+{{if .Error}}
+<div class="alert alert-danger" style="margin-bottom:1.5rem;">
+  <i data-lucide="triangle-alert" style="width:18px;height:18px;flex-shrink:0;"></i>
+  <div>
+    <strong>Unable to list buckets</strong><br>
+    <span style="font-size:.85rem;">{{.Error}}</span>
+  </div>
+</div>
+{{end}}
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-clickable" id="buckets-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Label</th>
+          <th>Region</th>
+          <th>Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{if .Buckets}}
+          {{range .Buckets}}
+          <tr onclick="window.location='/buckets/{{.Name}}/objects'" title="Browse {{.Name}}">
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <i data-lucide="database" style="width:16px;height:16px;color:var(--color-green);"></i>
+                <span class="text-mono">{{.Name}}</span>
+              </div>
+            </td>
+            <td>
+              {{if .Label}}
+                <span class="badge badge-blue">{{.Label}}</span>
+              {{else}}
+                <span class="text-muted">—</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .Region}}
+                <span class="badge badge-gray">{{.Region}}</span>
+              {{else}}
+                <span class="text-muted">—</span>
+              {{end}}
+            </td>
+            <td class="text-muted">{{formatDate .CreationDate}}</td>
+          </tr>
+          {{end}}
+        {{else}}
+          <tr>
+            <td colspan="4">
+              <div class="empty-state">
+                <div class="empty-state-icon">
+                  <i data-lucide="inbox" style="width:48px;height:48px;"></i>
+                </div>
+                <h3>No buckets found</h3>
+                <p>No S3 buckets are accessible with the current credentials.</p>
+              </div>
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{{if .Buckets}}
+<p class="text-muted" style="margin-top:.75rem;font-size:.8rem;">
+  {{len .Buckets}} bucket{{if gt (len .Buckets) 1}}s{{end}} found &mdash; click a row to browse objects
+</p>
+{{end}}
+{{end}}
+
+{{define "scripts"}}
+<script>
+  // Re-init Lucide after dynamic content
+  document.addEventListener('DOMContentLoaded', () => lucide.createIcons());
+</script>
+{{end}}

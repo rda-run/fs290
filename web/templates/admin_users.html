@@ -1,0 +1,153 @@
+{{template "layout" .}}
+
+{{define "title"}}Users — Admin — FS290{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i data-lucide="users" style="width:20px;height:20px;color:var(--color-blue);vertical-align:middle;margin-right:.4rem;"></i>
+      User Management
+    </h1>
+    <p class="page-subtitle">Manage application users and their roles</p>
+  </div>
+  <button class="btn btn-primary" onclick="document.getElementById('create-modal').style.display='flex'">
+    <i data-lucide="user-plus" style="width:14px;height:14px;"></i>
+    New User
+  </button>
+</div>
+
+<!-- Users Table -->
+<div class="card">
+  <div class="table-responsive">
+    <table class="table" id="users-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Role</th>
+          <th>Auth Source</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{if .Users}}
+          {{range .Users}}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <i data-lucide="circle-user" style="width:15px;height:15px;color:var(--color-blue);"></i>
+                <span class="text-mono">{{.Username}}</span>
+                {{if eq .Username $.CurrentUser}}
+                  <span class="badge badge-yellow">you</span>
+                {{end}}
+              </div>
+            </td>
+            <td>
+              {{if eq .Role "admin"}}
+                <span class="badge badge-green">admin</span>
+              {{else}}
+                <span class="badge badge-blue">editor</span>
+              {{end}}
+            </td>
+            <td>
+              {{if eq .AuthSource "ldap"}}
+                <span class="badge badge-yellow">LDAP</span>
+              {{else if eq .AuthSource "oidc"}}
+                <span class="badge badge-blue">OIDC</span>
+              {{else}}
+                <span class="badge badge-gray">local</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .Active}}
+                <span class="badge badge-green">active</span>
+              {{else}}
+                <span class="badge badge-red">inactive</span>
+              {{end}}
+            </td>
+            <td class="text-muted">{{formatDate .CreatedAt}}</td>
+            <td style="text-align:right;">
+              {{if ne .Username $.CurrentUser}}
+              <form method="POST" action="/admin/users/delete" style="display:inline;"
+                    onsubmit="return confirm('Delete user {{.Username}}?')">
+                <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+                <input type="hidden" name="username" value="{{.Username}}">
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+                  Delete
+                </button>
+              </form>
+              {{else}}
+                <span class="text-muted" style="font-size:.78rem;">—</span>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        {{else}}
+          <tr>
+            <td colspan="6">
+              <div class="empty-state">
+                <div class="empty-state-icon">
+                  <i data-lucide="users" style="width:40px;height:40px;"></i>
+                </div>
+                <h3>No users found</h3>
+                <p>Create a new user to get started.</p>
+              </div>
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Create User Modal -->
+<div id="create-modal" class="modal-backdrop" style="display:none;">
+  <div class="modal">
+    <h2 class="modal-title">
+      <i data-lucide="user-plus" style="width:18px;height:18px;color:var(--color-green);vertical-align:middle;margin-right:.4rem;"></i>
+      Create User
+    </h2>
+    <form method="POST" action="/admin/users/create">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <div class="form-group">
+        <label class="form-label" for="new-username">Username</label>
+        <input id="new-username" class="form-control" type="text" name="username"
+               placeholder="username" required minlength="3">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-password">Password</label>
+        <input id="new-password" class="form-control" type="password" name="password"
+               placeholder="Min. 8 characters" required minlength="8">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="new-role">Role</label>
+        <select id="new-role" class="form-control form-select" name="role">
+          <option value="editor">Editor</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost"
+                onclick="document.getElementById('create-modal').style.display='none'">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="check" style="width:14px;height:14px;"></i>
+          Create User
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+
+{{define "scripts"}}
+<script>
+  document.getElementById('create-modal').addEventListener('click', function(e) {
+    if (e.target === this) this.style.display = 'none';
+  });
+</script>
+{{end}}

@@ -1,0 +1,56 @@
+server:
+  port: 8080
+  host: "0.0.0.0"
+
+database:
+  dsn: "postgres://fs290:fs290pass@localhost:5432/fs290?sslmode=disable"
+
+aws:
+  access_key_id: "AKIAIOSFODNN7EXAMPLE"
+  secret_access_key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+  region: "us-east-1"
+  # Custom endpoint URL for S3-compatible services (e.g., Min.io, VersityGW). Leave empty for standard AWS S3.
+  endpoint: ""
+  # Force path-style addressing (bucket name in the URL path). Common for Min.io / VersityGW.
+  use_path_style: false
+
+# List of allowed buckets. If empty, lists all buckets in the account.
+buckets: []
+#  - name: "my-bucket-prod"
+#    label: "Production"
+#  - name: "my-bucket-staging"
+#    label: "Staging"
+
+# Maximum upload size in bytes. Default: 100MB (104857600)
+max_upload_size: 104857600
+
+# LDAP (optional)
+#ldap:
+#  enabled: true
+#  url: "ldaps://ldap.example.com:636"
+#  bind_dn: "CN=fs290-svc,OU=ServiceAccounts,DC=example,DC=com"
+#  bind_password: "secret"
+#  base_dn: "OU=Users,DC=example,DC=com"
+#  user_filter: "(sAMAccountName=%s)"
+#  username_attr: "sAMAccountName"
+#  email_attr: "mail"
+#  group_filter: ""
+#  group_mapping:
+#    admin: "CN=S3-Admins,OU=Groups,DC=example,DC=com"
+#    editor: "CN=S3-Editors,OU=Groups,DC=example,DC=com"
+
+# OIDC (optional)
+#oidc:
+#  enabled: true
+#  providers:
+#    pocketid:
+#      label: "Pocket ID"
+#      issuer_url: "https://pocket-id.example.com"
+#      client_id: "fs290"
+#      redirect_url: "https://fs290.example.com/oidc/callback"
+#      scopes: ["openid", "profile", "email", "groups"]
+#      username_claim: "preferred_username"
+#      groups_claim: "groups"
+#      group_mapping:
+#        admin: ["fs290-admins"]
+#        editor: ["fs290-editors"]

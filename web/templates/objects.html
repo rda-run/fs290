@@ -1,0 +1,331 @@
+{{template "layout" .}}
+
+{{define "title"}}{{.Bucket}} — Objects — FS290{{end}}
+
+{{define "content"}}
+<!-- Breadcrumb -->
+<nav class="breadcrumb" aria-label="breadcrumb">
+  <a href="/buckets"><i data-lucide="database" style="width:13px;height:13px;"></i> Buckets</a>
+  {{range $i, $crumb := .Breadcrumb}}
+    <span class="breadcrumb-sep">/</span>
+    {{if eq $i (subtract (len $.Breadcrumb) 1)}}
+      <span class="breadcrumb-current">{{$crumb.Label}}</span>
+    {{else if eq $i 0}}
+      <a href="/buckets/{{$.Bucket}}/objects">{{$crumb.Label}}</a>
+    {{else}}
+      <a href="/buckets/{{$.Bucket}}/objects?prefix={{$crumb.Prefix}}">{{$crumb.Label}}</a>
+    {{end}}
+  {{end}}
+</nav>
+
+<!-- Header -->
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i data-lucide="folder-open" style="width:20px;height:20px;color:var(--color-yellow);vertical-align:middle;margin-right:.4rem;"></i>
+      {{if .Prefix}}{{.Prefix}}{{else}}{{.Bucket}}{{end}}
+    </h1>
+    <p class="page-subtitle">Objects in <code class="text-mono">{{.Bucket}}</code></p>
+  </div>
+
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <button class="btn btn-ghost" onclick="document.getElementById('create-folder-modal').style.display='flex'">
+      <i data-lucide="folder-plus" style="width:14px;height:14px;"></i>
+      New Folder
+    </button>
+    <button class="btn btn-primary" onclick="openUploadModal()">
+      <i data-lucide="upload" style="width:14px;height:14px;"></i>
+      Upload
+    </button>
+  </div>
+</div>
+
+<!-- Objects Table -->
+<div class="card" style="margin-bottom:1.5rem;">
+  <div class="card-header">
+    <span class="card-title">
+      <i data-lucide="list" style="width:15px;height:15px;"></i>
+      Objects
+    </span>
+    <span id="object-count" class="badge badge-gray">loading…</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table" id="objects-table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Size</th>
+          <th>Last Modified</th>
+          <th>Storage Class</th>
+          <th style="text-align:right;">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="objects-body">
+        <!-- Skeleton rows while loading -->
+        {{range seq 5}}
+        <tr class="skeleton-row-tr">
+          <td><div class="skeleton skeleton-cell" style="width:220px;"></div></td>
+          <td><div class="skeleton skeleton-cell" style="width:70px;"></div></td>
+          <td><div class="skeleton skeleton-cell" style="width:140px;"></div></td>
+          <td><div class="skeleton skeleton-cell" style="width:90px;"></div></td>
+          <td><div class="skeleton skeleton-cell" style="width:80px;float:right;"></div></td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Upload Modal -->
+<div id="upload-modal" class="modal-backdrop" style="display:none;">
+  <div class="modal" style="max-width:550px;">
+    <h2 class="modal-title">
+      <i data-lucide="upload-cloud" style="width:18px;height:18px;color:var(--color-green);vertical-align:middle;margin-right:.4rem;"></i>
+      Upload File
+    </h2>
+    <form id="upload-form" method="POST"
+          action="/buckets/{{.Bucket}}/objects/upload?prefix={{.Prefix}}"
+          enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+
+      <div class="upload-zone" id="upload-zone">
+        <div class="upload-zone-icon">
+          <i data-lucide="upload-cloud" style="width:40px;height:40px;"></i>
+        </div>
+        <p><strong>Drag &amp; drop files here</strong></p>
+        <p style="margin-top:.25rem;">or <label for="file-input" style="color:var(--color-blue);cursor:pointer;text-decoration:underline;">browse files</label></p>
+        <input id="file-input" name="file" type="file" style="display:none;" onchange="handleFileSelect(this)">
+      </div>
+
+      <div id="upload-info" class="hidden" style="margin-top:.75rem;">
+        <div class="d-flex align-items-center gap-2">
+          <i data-lucide="file" style="width:16px;height:16px;color:var(--color-blue);"></i>
+          <span id="upload-filename" class="text-mono"></span>
+          <span id="upload-filesize" class="text-muted"></span>
+        </div>
+        <div class="progress" id="upload-progress" style="margin-top:.5rem;display:none;">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div style="margin-top:1.25rem;display:flex;gap:.5rem;justify-content:flex-end;">
+          <button type="button" class="btn btn-ghost" onclick="closeUploadModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="upload-btn">
+            <i data-lucide="upload" style="width:14px;height:14px;"></i>
+            Upload
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create Folder Modal -->
+<div id="create-folder-modal" class="modal-backdrop" style="display:none;">
+  <div class="modal">
+    <h2 class="modal-title">
+      <i data-lucide="folder-plus" style="width:18px;height:18px;color:var(--color-yellow);vertical-align:middle;margin-right:.4rem;"></i>
+      New Folder
+    </h2>
+    <form method="POST" action="/buckets/{{.Bucket}}/objects/create-folder">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="prefix" value="{{.Prefix}}">
+      <div class="form-group">
+        <label class="form-label" for="folder-name">Folder Name</label>
+        <input id="folder-name" class="form-control" type="text" name="name"
+               placeholder="my-folder" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost"
+                onclick="document.getElementById('create-folder-modal').style.display='none'">
+          Cancel
+        </button>
+        <button type="submit" class="btn btn-primary">
+          <i data-lucide="folder-plus" style="width:14px;height:14px;"></i>
+          Create
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete confirm hidden form -->
+<form id="delete-form" method="POST" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+  <input type="hidden" name="key" id="delete-key">
+  <input type="hidden" name="prefix" value="{{.Prefix}}">
+</form>
+{{end}}
+
+{{define "scripts"}}
+<script>
+const BUCKET  = {{.Bucket}};
+const PREFIX  = {{.Prefix}};
+const CSRF    = {{.CSRFToken}};
+
+// ── Load objects via JSON API ──────────────────────────────
+async function loadObjects() {
+  const url = `/buckets/${encodeURIComponent(BUCKET)}/objects/data?prefix=${encodeURIComponent(PREFIX)}`;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(await resp.text());
+    const objects = await resp.json();
+    renderObjects(objects);
+  } catch (err) {
+    document.getElementById('objects-body').innerHTML =
+      `<tr><td colspan="5"><div class="alert alert-danger" style="margin:1rem;">
+        <i data-lucide="alert-circle" style="width:16px;height:16px;flex-shrink:0;"></i>
+        Failed to load objects: ${err.message}
+      </div></td></tr>`;
+    lucide.createIcons();
+  }
+}
+
+function renderObjects(objects) {
+  const tbody = document.getElementById('objects-body');
+  const count  = document.getElementById('object-count');
+
+  if (!objects || objects.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5">
+      <div class="empty-state">
+        <div class="empty-state-icon"><i data-lucide="inbox" style="width:40px;height:40px;"></i></div>
+        <h3>Empty folder</h3>
+        <p>No objects in this location. Upload a file or create a folder.</p>
+      </div></td></tr>`;
+    count.textContent = '0 items';
+    lucide.createIcons();
+    return;
+  }
+
+  // Folders first, then files.
+  const folders = objects.filter(o => o.IsFolder);
+  const files   = objects.filter(o => !o.IsFolder);
+  const sorted  = [...folders, ...files];
+
+  count.textContent = `${sorted.length} item${sorted.length !== 1 ? 's' : ''}`;
+
+  tbody.innerHTML = sorted.map(obj => {
+    const name = obj.Key.replace(PREFIX, '');
+    if (obj.IsFolder) {
+      return `<tr>
+        <td>
+          <a href="/buckets/${encodeURIComponent(BUCKET)}/objects?prefix=${encodeURIComponent(obj.Key)}"
+             class="d-flex align-items-center gap-2" style="text-decoration:none;color:var(--fg);">
+            <i data-lucide="folder" style="width:16px;height:16px;" class="icon-folder"></i>
+            <span class="text-mono">${escHtml(name)}</span>
+          </a>
+        </td>
+        <td class="text-muted">—</td>
+        <td class="text-muted">—</td>
+        <td class="text-muted">—</td>
+        <td style="text-align:right;">
+          <div class="d-flex align-items-center gap-2" style="justify-content:flex-end;">
+            <button class="btn btn-danger btn-sm" title="Delete"
+                    onclick="confirmDelete(this.dataset.key)"
+                    data-key="${escHtml(obj.Key)}">
+              <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`;
+    }
+    return `<tr>
+      <td>
+        <div class="d-flex align-items-center gap-2">
+          <i data-lucide="file" style="width:16px;height:16px;" class="icon-file"></i>
+          <span class="text-mono">${escHtml(name)}</span>
+        </div>
+      </td>
+      <td class="text-muted">${formatSize(obj.Size)}</td>
+      <td class="text-muted">${obj.LastModified ? new Date(obj.LastModified).toLocaleString() : '—'}</td>
+      <td>${obj.StorageClass ? `<span class="badge badge-gray">${escHtml(obj.StorageClass)}</span>` : '—'}</td>
+      <td style="text-align:right;">
+        <div class="d-flex align-items-center gap-2" style="justify-content:flex-end;">
+          <a href="/buckets/${encodeURIComponent(BUCKET)}/objects/download?key=${encodeURIComponent(obj.Key)}&prefix=${encodeURIComponent(PREFIX)}"
+             class="btn btn-blue btn-sm" title="Download">
+            <i data-lucide="download" style="width:13px;height:13px;"></i>
+          </a>
+          <button class="btn btn-danger btn-sm" title="Delete"
+                  onclick="confirmDelete(this.dataset.key)"
+                  data-key="${escHtml(obj.Key)}">
+            <i data-lucide="trash-2" style="width:13px;height:13px;"></i>
+          </button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  lucide.createIcons();
+}
+
+function confirmDelete(key) {
+  if (!confirm(`Delete "${key}"?\nThis action cannot be undone.`)) return;
+  const form = document.getElementById('delete-form');
+  form.action = `/buckets/${encodeURIComponent(BUCKET)}/objects/delete`;
+  document.getElementById('delete-key').value = key;
+  form.submit();
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatSize(bytes) {
+  if (bytes === 0) return '0 B';
+  const units = ['B','KB','MB','GB','TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  return (bytes / Math.pow(1024, i)).toFixed(1) + ' ' + units[i];
+}
+
+// ── Upload drag-and-drop ──────────────────────────────────
+const uploadZone = document.getElementById('upload-zone');
+
+uploadZone.addEventListener('dragover', e => {
+  e.preventDefault();
+  uploadZone.classList.add('drag-over');
+});
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) showUploadInfo(file);
+});
+uploadZone.addEventListener('click', () => document.getElementById('file-input').click());
+
+function handleFileSelect(input) {
+  if (input.files[0]) showUploadInfo(input.files[0]);
+}
+
+function showUploadInfo(file) {
+  document.getElementById('file-input').files; // keep reference
+  document.getElementById('upload-filename').textContent = file.name;
+  document.getElementById('upload-filesize').textContent = `(${formatSize(file.size)})`;
+  document.getElementById('upload-info').classList.remove('hidden');
+}
+
+function clearUpload() {
+  document.getElementById('upload-info').classList.add('hidden');
+  document.getElementById('file-input').value = '';
+}
+
+function openUploadModal() {
+  document.getElementById('upload-modal').style.display = 'flex';
+}
+
+function closeUploadModal() {
+  document.getElementById('upload-modal').style.display = 'none';
+  clearUpload();
+}
+
+// ── Close modal on backdrop click ────────────────────────
+document.getElementById('create-folder-modal').addEventListener('click', function(e) {
+  if (e.target === this) this.style.display = 'none';
+});
+document.getElementById('upload-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeUploadModal();
+});
+
+// ── Init ──────────────────────────────────────────────────
+loadObjects();
+</script>
+{{end}}

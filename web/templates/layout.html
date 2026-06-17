@@ -1,0 +1,131 @@
+{{define "layout"}}
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="FS290 — Web interface for managing AWS S3 buckets">
+  <title>{{block "title" .}}FS290{{end}}</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <!-- App CSS -->
+  <link rel="stylesheet" href="/static/css/app.css">
+
+  <style>
+    /* Tailwind reset compat */
+    .table td,
+    .table th {
+      padding: 0.75rem 1rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── Navbar ─────────────────────────────────────────────── -->
+  <nav class="navbar">
+    <a href="/buckets" class="navbar-brand">
+      <img src="/static/header.svg" style="height:34px;width:auto;" alt="Logo">
+      <div>
+        <div class="brand-name">FS290</div>
+        <div class="brand-sub">S3 Manager</div>
+      </div>
+    </a>
+
+    <div class="navbar-spacer"></div>
+
+    <div class="navbar-links">
+      <a href="/buckets" class="nav-link{{if eq .ActiveNav " buckets"}} active{{end}}">
+        <i data-lucide="database" style="width:15px;height:15px;"></i>
+        Buckets
+      </a>
+
+      {{if eq .Role "admin"}}
+      <div class="nav-divider"></div>
+      <a href="/admin/users" class="nav-link{{if eq .ActiveNav " users"}} active{{end}}">
+        <i data-lucide="users" style="width:15px;height:15px;"></i>
+        Users
+      </a>
+      <a href="/admin/audit" class="nav-link{{if eq .ActiveNav " audit"}} active{{end}}">
+        <i data-lucide="scroll-text" style="width:15px;height:15px;"></i>
+        Audit
+      </a>
+      {{end}}
+
+      <div class="nav-divider"></div>
+
+      <!-- Theme toggle -->
+      <button id="theme-toggle" class="btn btn-ghost btn-icon nav-link" title="Toggle theme" style="border:none;">
+        <i data-lucide="sun" id="icon-light" style="width:16px;height:16px;display:none;"></i>
+        <i data-lucide="moon" id="icon-dark" style="width:16px;height:16px;display:none;"></i>
+        <i data-lucide="monitor" id="icon-auto" style="width:16px;height:16px;"></i>
+      </button>
+
+      <div class="nav-divider"></div>
+
+      <div class="nav-user">
+        <i data-lucide="circle-user" style="width:15px;height:15px;color:var(--color-green);"></i>
+        <span>{{.CurrentUser}}</span>
+        <span class="user-role">{{.Role}}</span>
+      </div>
+
+      <form method="POST" action="/logout" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button type="submit" class="btn btn-ghost btn-sm nav-link" style="border:none;cursor:pointer;" title="Logout">
+          <i data-lucide="log-out" style="width:14px;height:14px;"></i>
+        </button>
+      </form>
+    </div>
+  </nav>
+
+  <!-- ── Page Content ───────────────────────────────────────── -->
+  <main class="page-wrapper">
+    {{block "content" .}}{{end}}
+  </main>
+
+  <script>
+    // Lucide icons init
+    lucide.createIcons();
+
+    // ── Theme system ─────────────────────────────────────────
+    const THEME_COOKIE = 'fs290_theme_mode';
+    const themes = ['auto', 'light', 'dark'];
+
+    function getCookie(name) {
+      return document.cookie.split('; ').reduce((r, v) => {
+        const parts = v.split('=');
+        return parts[0] === name ? decodeURIComponent(parts[1]) : r;
+      }, '');
+    }
+
+    function setCookie(name, value) {
+      document.cookie = `${name}=${value};path=/;max-age=31536000`;
+    }
+
+    function applyTheme(mode) {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const resolved = mode === 'auto' ? (prefersDark ? 'dark' : 'light') : mode;
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.getElementById('icon-light').style.display = mode === 'light' ? '' : 'none';
+      document.getElementById('icon-dark').style.display = mode === 'dark' ? '' : 'none';
+      document.getElementById('icon-auto').style.display = mode === 'auto' ? '' : 'none';
+    }
+
+    let currentTheme = getCookie(THEME_COOKIE) || 'auto';
+    applyTheme(currentTheme);
+
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+      currentTheme = themes[(themes.indexOf(currentTheme) + 1) % themes.length];
+      setCookie(THEME_COOKIE, currentTheme);
+      applyTheme(currentTheme);
+    });
+  </script>
+
+  {{block "scripts" .}}{{end}}
+</body>
+
+</html>{{end}}

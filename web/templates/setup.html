@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Initial setup for FS290 S3 Manager">
+  <title>Setup — FS290</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card">
+
+    <div class="auth-logo">
+      <span class="brand">FS290</span>
+      <span class="sub">Initial Setup</span>
+    </div>
+
+    <p style="text-align:center;color:var(--fg-muted);font-size:.875rem;margin-bottom:1.5rem;">
+      Create the first administrator account to get started.
+    </p>
+
+    {{if .Error}}
+    <div class="alert alert-danger">
+      <i data-lucide="alert-circle" style="width:16px;height:16px;flex-shrink:0;"></i>
+      <span>{{.Error}}</span>
+    </div>
+    {{end}}
+
+    <form method="POST" action="/setup" autocomplete="off">
+      <div class="form-group">
+        <label class="form-label" for="username">Admin Username</label>
+        <input id="username" class="form-control" type="text" name="username"
+               placeholder="admin" required minlength="3">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" type="password" name="password"
+               placeholder="Min. 8 characters" required minlength="8">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="confirm_password">Confirm Password</label>
+        <input id="confirm_password" class="form-control" type="password" name="confirm_password"
+               placeholder="Repeat password" required minlength="8">
+      </div>
+      <button type="submit" class="btn btn-primary w-100" style="justify-content:center;margin-top:.5rem;">
+        <i data-lucide="check-circle" style="width:15px;height:15px;"></i>
+        Create Admin Account
+      </button>
+    </form>
+
+    <div style="margin-top:1.5rem;padding:1rem;background:rgba(255,204,0,.1);border:1px solid rgba(255,204,0,.3);border-radius:var(--radius-sm);">
+      <div style="display:flex;gap:.5rem;align-items:flex-start;font-size:.8rem;color:#a07800;">
+        <i data-lucide="info" style="width:15px;height:15px;flex-shrink:0;margin-top:1px;"></i>
+        <span>This page is only shown once. After setup, access the application using your credentials.</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>lucide.createIcons();</script>
+</body>
+</html>

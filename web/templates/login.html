@@ -1,0 +1,66 @@
+{{define "title"}}Login — FS290{{end}}
+
+{{define "content"}}{{end}}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Login to FS290 S3 Manager">
+  <title>Login — FS290</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-card">
+
+    <div class="auth-logo" style="text-align:center;margin-bottom:2rem;">
+      <img src="/static/header.svg" style="height:64px;width:auto;display:block;margin:0 auto 0.75rem auto;" alt="Logo">
+      <div style="font-size:0.85rem;color:var(--fg-muted);text-transform:uppercase;letter-spacing:1.5px;font-weight:600;">S3 Manager</div>
+    </div>
+
+    {{if .Error}}
+    <div class="alert alert-danger">
+      <i data-lucide="alert-circle" style="width:16px;height:16px;flex-shrink:0;"></i>
+      <span>{{.Error}}</span>
+    </div>
+    {{end}}
+
+    <form method="POST" action="/login" autocomplete="on">
+      <div class="form-group">
+        <label class="form-label" for="username">Username</label>
+        <input id="username" class="form-control" type="text" name="username"
+               placeholder="Enter your username" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" type="password" name="password"
+               placeholder="Enter your password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary w-100" style="justify-content:center;margin-top:.5rem;">
+        <i data-lucide="log-in" style="width:15px;height:15px;"></i>
+        Sign In
+      </button>
+    </form>
+
+    {{if and .OIDCEnabled .OIDCProviders}}
+    <div class="auth-divider">or continue with</div>
+    {{range $key, $provider := .OIDCProviders}}
+    <a href="/login/oidc/{{$key}}" class="btn btn-ghost w-100" style="justify-content:center;margin-bottom:.5rem;">
+      <i data-lucide="shield-check" style="width:15px;height:15px;"></i>
+      {{$provider.Label}}
+    </a>
+    {{end}}
+    {{end}}
+
+    <p style="text-align:center;margin-top:1.5rem;font-size:.75rem;color:var(--fg-muted);">
+      FS290 v{{version}} &mdash; S3 Bucket Manager
+    </p>
+  </div>
+</div>
+<script>lucide.createIcons();</script>
+</body>
+</html>

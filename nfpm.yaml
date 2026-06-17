@@ -1,0 +1,33 @@
+name: fs290
+arch: amd64
+platform: linux
+version: "${VERSION}"
+maintainer: "Your Name <you@example.com>"
+description: "FS290 — Web interface for managing AWS S3 buckets"
+vendor: "Your Organization"
+homepage: "https://github.com/your-org/fs290"
+license: "MIT"
+
+rpm:
+  group: "Applications/Internet"
+
+contents:
+  - src: bin/fs290
+    dst: /usr/bin/fs290
+    file_info:
+      mode: 0755
+
+  - src: config.yaml.example
+    dst: /etc/fs290.yaml
+    type: config|noreplace
+    file_info:
+      mode: 0640
+      owner: root
+      group: fs290
+
+  - src: packaging/fs290.service
+    dst: /usr/lib/systemd/system/fs290.service
+
+scripts:
+  preinstall:  packaging/preinstall.sh
+  postinstall: packaging/postinstall.sh

@@ -1,0 +1,139 @@
+{{template "layout" .}}
+
+{{define "title"}}Audit Log — Admin — FS290{{end}}
+
+{{define "content"}}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">
+      <i data-lucide="scroll-text" style="width:20px;height:20px;color:var(--color-green);vertical-align:middle;margin-right:.4rem;"></i>
+      Audit Log
+    </h1>
+    <p class="page-subtitle">{{.Total}} total entries</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table" id="audit-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Bucket</th>
+          <th>Object Key</th>
+          <th>Detail</th>
+          <th>IP</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{if .Entries}}
+          {{range .Entries}}
+          <tr>
+            <td class="text-muted text-mono" style="white-space:nowrap;">{{formatDate .CreatedAt}}</td>
+            <td>
+              <span class="text-mono">{{.Username}}</span>
+            </td>
+            <td>
+              {{if eq .Action "login"}}
+                <span class="badge badge-green">login</span>
+              {{else if eq .Action "logout"}}
+                <span class="badge badge-gray">logout</span>
+              {{else if eq .Action "upload"}}
+                <span class="badge badge-blue">upload</span>
+              {{else if eq .Action "download"}}
+                <span class="badge badge-blue">download</span>
+              {{else if eq .Action "delete_object"}}
+                <span class="badge badge-red">delete</span>
+              {{else if eq .Action "create_folder"}}
+                <span class="badge badge-yellow">new folder</span>
+              {{else if eq .Action "create_user"}}
+                <span class="badge badge-green">create user</span>
+              {{else if eq .Action "delete_user"}}
+                <span class="badge badge-red">delete user</span>
+              {{else}}
+                <span class="badge badge-gray">{{.Action}}</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .BucketName}}
+                <span class="text-mono" style="font-size:.8rem;">{{.BucketName}}</span>
+              {{else}}
+                <span class="text-muted">—</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .ObjectKey}}
+                <span class="text-mono" style="font-size:.78rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;" title="{{.ObjectKey}}">{{.ObjectKey}}</span>
+              {{else}}
+                <span class="text-muted">—</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .Detail}}
+                <span class="text-muted" style="font-size:.8rem;">{{.Detail}}</span>
+              {{else}}
+                <span class="text-muted">—</span>
+              {{end}}
+            </td>
+            <td>
+              {{if .IPAddress}}
+                <span class="text-mono" style="font-size:.78rem;">{{.IPAddress}}</span>
+              {{else}}
+                <span class="text-muted">—</span>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        {{else}}
+          <tr>
+            <td colspan="7">
+              <div class="empty-state">
+                <div class="empty-state-icon">
+                  <i data-lucide="scroll-text" style="width:40px;height:40px;"></i>
+                </div>
+                <h3>No audit entries</h3>
+                <p>Activity will be recorded here as users interact with the system.</p>
+              </div>
+            </td>
+          </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {{if gt .TotalPages 1}}
+  <div class="pagination">
+    {{if gt .Page 1}}
+      <a href="/admin/audit?page={{subtract .Page 1}}" class="page-item" title="Previous">
+        <i data-lucide="chevron-left" style="width:14px;height:14px;"></i>
+      </a>
+    {{else}}
+      <span class="page-item disabled">
+        <i data-lucide="chevron-left" style="width:14px;height:14px;"></i>
+      </span>
+    {{end}}
+
+    {{range seq .TotalPages}}
+      {{if eq . $.Page}}
+        <span class="page-item active">{{.}}</span>
+      {{else}}
+        <a href="/admin/audit?page={{.}}" class="page-item">{{.}}</a>
+      {{end}}
+    {{end}}
+
+    {{if lt .Page .TotalPages}}
+      <a href="/admin/audit?page={{add .Page 1}}" class="page-item" title="Next">
+        <i data-lucide="chevron-right" style="width:14px;height:14px;"></i>
+      </a>
+    {{else}}
+      <span class="page-item disabled">
+        <i data-lucide="chevron-right" style="width:14px;height:14px;"></i>
+      </span>
+    {{end}}
+  </div>
+  {{end}}
+</div>
+{{end}}

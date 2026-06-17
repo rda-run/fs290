@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fs290
+  labels:
+    app: fs290
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fs290
+  template:
+    metadata:
+      labels:
+        app: fs290
+    spec:
+      containers:
+        - name: fs290
+          image: ghcr.io/your-org/fs290:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: FS290_CONFIG
+              value: /etc/fs290/config.yaml
+          volumeMounts:
+            - name: config
+              mountPath: /etc/fs290
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 10001
+      volumes:
+        - name: config
+          secret:
+            secretName: fs290-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fs290
+  labels:
+    app: fs290
+spec:
+  selector:
+    app: fs290
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  type: ClusterIP
