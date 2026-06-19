@@ -162,38 +162,59 @@ const BUCKET  = {{.Bucket}};
 const PREFIX  = {{.Prefix}};
 const CSRF    = {{.CSRFToken}};
 
+let totalItems = 0;
+let nextContinuationToken = null;
+
 // ── Load objects via JSON API ──────────────────────────────
-async function loadObjects() {
-  const url = `/buckets/${encodeURIComponent(BUCKET)}/objects/data?prefix=${encodeURIComponent(PREFIX)}`;
+async function loadObjects(continuationToken) {
+  let url = `/buckets/${encodeURIComponent(BUCKET)}/objects/data?prefix=${encodeURIComponent(PREFIX)}`;
+  if (continuationToken) {
+    url += `&continuation_token=${encodeURIComponent(continuationToken)}`;
+  }
   try {
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(await resp.text());
-    const objects = await resp.json();
-    renderObjects(objects);
+    const page = await resp.json();
+    renderObjects(page, !continuationToken);
   } catch (err) {
-    document.getElementById('objects-body').innerHTML =
-      `<tr><td colspan="5"><div class="alert alert-danger" style="margin:1rem;">
+    const tbody = document.getElementById('objects-body');
+    const errorRow = `<tr><td colspan="5"><div class="alert alert-danger" style="margin:1rem;">
         <i data-lucide="alert-circle" style="width:16px;height:16px;flex-shrink:0;"></i>
         Failed to load objects: ${err.message}
       </div></td></tr>`;
+    if (!continuationToken) {
+      tbody.innerHTML = errorRow;
+    } else {
+      // Append error after existing rows
+      tbody.insertAdjacentHTML('beforeend', errorRow);
+    }
     lucide.createIcons();
   }
 }
 
-function renderObjects(objects) {
+function renderObjects(page, isFirstPage) {
   const tbody = document.getElementById('objects-body');
   const count  = document.getElementById('object-count');
+  const objects = page.Objects || [];
 
-  if (!objects || objects.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5">
-      <div class="empty-state">
-        <div class="empty-state-icon"><i data-lucide="inbox" style="width:40px;height:40px;"></i></div>
-        <h3>Empty folder</h3>
-        <p>No objects in this location. Upload a file or create a folder.</p>
-      </div></td></tr>`;
-    count.textContent = '0 items';
-    lucide.createIcons();
-    return;
+  // Remove "load more" row if it exists
+  const loadMoreRow = document.getElementById('load-more-row');
+  if (loadMoreRow) loadMoreRow.remove();
+
+  if (isFirstPage) {
+    totalItems = 0;
+    if (objects.length === 0 && !page.IsTruncated) {
+      tbody.innerHTML = `<tr><td colspan="5">
+        <div class="empty-state">
+          <div class="empty-state-icon"><i data-lucide="inbox" style="width:40px;height:40px;"></i></div>
+          <h3>Empty folder</h3>
+          <p>No objects in this location. Upload a file or create a folder.</p>
+        </div></td></tr>`;
+      count.textContent = '0 items';
+      lucide.createIcons();
+      return;
+    }
+    tbody.innerHTML = '';
   }
 
   // Folders first, then files.
@@ -201,9 +222,15 @@ function renderObjects(objects) {
   const files   = objects.filter(o => !o.IsFolder);
   const sorted  = [...folders, ...files];
 
-  count.textContent = `${sorted.length} item${sorted.length !== 1 ? 's' : ''}`;
+  totalItems += sorted.length;
+  nextContinuationToken = page.IsTruncated ? page.ContinuationToken : null;
 
-  tbody.innerHTML = sorted.map(obj => {
+  const countLabel = page.IsTruncated
+    ? `${totalItems}+ items`
+    : `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
+  count.textContent = countLabel;
+
+  const html = sorted.map(obj => {
     const name = obj.Key.replace(PREFIX, '');
     if (obj.IsFolder) {
       return `<tr>
@@ -254,7 +281,31 @@ function renderObjects(objects) {
     </tr>`;
   }).join('');
 
+  tbody.insertAdjacentHTML('beforeend', html);
+
+  // Add "load more" row if there are more pages.
+  if (nextContinuationToken) {
+    tbody.insertAdjacentHTML('beforeend', `<tr id="load-more-row">
+      <td colspan="5" style="text-align:center;padding:1rem;">
+        <button class="btn btn-ghost" id="load-more-btn" onclick="loadMore()">
+          <i data-lucide="chevrons-down" style="width:14px;height:14px;"></i>
+          Load more items
+        </button>
+      </td>
+    </tr>`);
+  }
+
   lucide.createIcons();
+}
+
+function loadMore() {
+  const btn = document.getElementById('load-more-btn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i data-lucide="loader" style="width:14px;height:14px;" class="spin"></i> Loading…';
+    lucide.createIcons();
+  }
+  loadObjects(nextContinuationToken);
 }
 
 function confirmDelete(key) {

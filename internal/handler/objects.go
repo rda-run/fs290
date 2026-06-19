@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 
 	"fs290/internal/auth"
@@ -53,20 +54,30 @@ func (h *ObjectHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Data returns a JSON array of objects in a bucket under the given prefix.
-// Used by the frontend for asynchronous loading.
+// Data returns a paginated JSON response of objects in a bucket under the
+// given prefix. Accepts optional query parameters:
+//   - page_size: number of items per page (default 100, max 1000)
+//   - continuation_token: token from a previous response for the next page
 func (h *ObjectHandler) Data(w http.ResponseWriter, r *http.Request) {
 	bucket := r.PathValue("bucket")
 	prefix := r.URL.Query().Get("prefix")
+	continuationToken := r.URL.Query().Get("continuation_token")
 
-	objects, err := h.s3.ListObjects(r.Context(), bucket, prefix)
+	var maxKeys int32 = 100
+	if ps := r.URL.Query().Get("page_size"); ps != "" {
+		if v, err := strconv.ParseInt(ps, 10, 32); err == nil && v > 0 {
+			maxKeys = int32(v)
+		}
+	}
+
+	page, err := h.s3.ListObjects(r.Context(), bucket, prefix, continuationToken, maxKeys)
 	if err != nil {
 		http.Error(w, `{"error":"`+err.Error()+`"}`, http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(objects)
+	_ = json.NewEncoder(w).Encode(page)
 }
 
 // Upload handles multipart file upload to S3.

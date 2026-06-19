@@ -670,3 +670,11 @@ code, pre { font-family: var(--font-mono); }
 .mb-0 { margin-bottom: 0; }
 .w-100 { width: 100%; }
 .hidden { display: none !important; }
+
+/* ── Spin Animation ─────────────────────────────────────── */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.spin { animation: spin 1s linear infinite; }

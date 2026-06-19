@@ -147,53 +147,73 @@ func (s *S3Service) InvalidateBucketCache(ctx context.Context) error {
 	return s.db.ClearBucketCache(ctx)
 }
 
-// ListObjects lists objects in the given bucket under the specified prefix,
-// simulating folder navigation using S3 common prefixes (delimiter "/").
-func (s *S3Service) ListObjects(ctx context.Context, bucket, prefix string) ([]model.S3Object, error) {
+// ListObjects lists a single page of objects in the given bucket under the
+// specified prefix, simulating folder navigation using S3 common prefixes
+// (delimiter "/"). Use continuationToken from a previous response to fetch the
+// next page. maxKeys controls the page size (default 100, max 1000).
+func (s *S3Service) ListObjects(ctx context.Context, bucket, prefix, continuationToken string, maxKeys int32) (model.ObjectPage, error) {
 	if !s.isAllowed(bucket) {
-		return nil, fmt.Errorf("bucket %q is not allowed", bucket)
+		return model.ObjectPage{}, fmt.Errorf("bucket %q is not allowed", bucket)
+	}
+
+	if maxKeys <= 0 {
+		maxKeys = 100
+	}
+	if maxKeys > 1000 {
+		maxKeys = 1000
+	}
+
+	input := &s3.ListObjectsV2Input{
+		Bucket:    aws.String(bucket),
+		Prefix:    aws.String(prefix),
+		Delimiter: aws.String("/"),
+		MaxKeys:   aws.Int32(maxKeys),
+	}
+	if continuationToken != "" {
+		input.ContinuationToken = aws.String(continuationToken)
+	}
+
+	page, err := s.client.ListObjectsV2(ctx, input)
+	if err != nil {
+		return model.ObjectPage{}, fmt.Errorf("list objects in %q: %w", bucket, err)
 	}
 
 	var objects []model.S3Object
 
-	paginator := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
-		Bucket:    aws.String(bucket),
-		Prefix:    aws.String(prefix),
-		Delimiter: aws.String("/"),
-	})
-
-	for paginator.HasMorePages() {
-		page, err := paginator.NextPage(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("list objects in %q: %w", bucket, err)
-		}
-
-		// Common prefixes = "folders".
-		for _, cp := range page.CommonPrefixes {
-			objects = append(objects, model.S3Object{
-				Key:      aws.ToString(cp.Prefix),
-				IsFolder: true,
-			})
-		}
-
-		// Objects = files.
-		for _, obj := range page.Contents {
-			key := aws.ToString(obj.Key)
-			if key == prefix {
-				continue // skip the prefix itself
-			}
-			o := model.S3Object{
-				Key:          key,
-				Size:         aws.ToInt64(obj.Size),
-				StorageClass: string(obj.StorageClass),
-			}
-			if obj.LastModified != nil {
-				o.LastModified = aws.ToTime(obj.LastModified)
-			}
-			objects = append(objects, o)
-		}
+	// Common prefixes = "folders".
+	for _, cp := range page.CommonPrefixes {
+		objects = append(objects, model.S3Object{
+			Key:      aws.ToString(cp.Prefix),
+			IsFolder: true,
+		})
 	}
-	return objects, nil
+
+	// Objects = files.
+	for _, obj := range page.Contents {
+		key := aws.ToString(obj.Key)
+		if key == prefix {
+			continue // skip the prefix itself
+		}
+		o := model.S3Object{
+			Key:          key,
+			Size:         aws.ToInt64(obj.Size),
+			StorageClass: string(obj.StorageClass),
+		}
+		if obj.LastModified != nil {
+			o.LastModified = aws.ToTime(obj.LastModified)
+		}
+		objects = append(objects, o)
+	}
+
+	result := model.ObjectPage{
+		Objects:     objects,
+		IsTruncated: aws.ToBool(page.IsTruncated),
+	}
+	if page.NextContinuationToken != nil {
+		result.ContinuationToken = aws.ToString(page.NextContinuationToken)
+	}
+
+	return result, nil
 }
 
 // UploadObject streams an object to S3.

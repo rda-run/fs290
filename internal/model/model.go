@@ -20,6 +20,13 @@ type S3Object struct {
 	IsFolder     bool // true when the key ends with "/"
 }
 
+// ObjectPage represents a paginated response of S3 objects.
+type ObjectPage struct {
+	Objects           []S3Object `json:"Objects"`
+	ContinuationToken string     `json:"ContinuationToken,omitempty"`
+	IsTruncated       bool       `json:"IsTruncated"`
+}
+
 // UploadRequest carries metadata for an incoming upload.
 type UploadRequest struct {
 	BucketName string
