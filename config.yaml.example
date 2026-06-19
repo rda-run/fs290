@@ -34,6 +34,11 @@ max_upload_size: 104857600
 #  user_filter: "(sAMAccountName=%s)"
 #  username_attr: "sAMAccountName"
 #  email_attr: "mail"
+#  starttls: false
+#  skip_verify: false
+#  # Optional: Filter to find groups. %s = User DN, %u = User Login (UID)
+#  # Default (Standard LDAP): (|(member=%s)(uniqueMember=%s))
+#  # POSIX Groups (memberUid): (&(objectClass=posixGroup)(memberUid=%u))
 #  group_filter: ""
 #  group_mapping:
 #    admin: "CN=S3-Admins,OU=Groups,DC=example,DC=com"

@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -35,16 +36,18 @@ type BucketEntry struct {
 
 // LDAPConfig holds LDAP authentication settings.
 type LDAPConfig struct {
-	Enabled       bool              `yaml:"enabled"`
-	URL           string            `yaml:"url"`
-	BindDN        string            `yaml:"bind_dn"`
-	BindPassword  string            `yaml:"bind_password"`
-	BaseDN        string            `yaml:"base_dn"`
-	UserFilter    string            `yaml:"user_filter"`
-	UsernameAttr  string            `yaml:"username_attr"`
-	EmailAttr     string            `yaml:"email_attr"`
-	GroupFilter   string            `yaml:"group_filter"`
-	GroupMapping  map[string]string `yaml:"group_mapping"`
+	Enabled      bool              `yaml:"enabled"`
+	URL          string            `yaml:"url"`
+	BindDN       string            `yaml:"bind_dn"`
+	BindPassword string            `yaml:"bind_password"`
+	BaseDN       string            `yaml:"base_dn"`
+	UserFilter   string            `yaml:"user_filter"`
+	UsernameAttr string            `yaml:"username_attr"`
+	EmailAttr    string            `yaml:"email_attr"`
+	StartTLS     bool              `yaml:"starttls"`
+	SkipVerify   bool              `yaml:"skip_verify"`
+	GroupFilter  string            `yaml:"group_filter"`
+	GroupMapping map[string]string `yaml:"group_mapping"`
 }
 
 // OIDCProviderConfig holds settings for a single OIDC provider.
@@ -110,6 +113,31 @@ func Load(path string) (*Config, error) {
 	}
 	if cfg.AWS.AccessKeyID == "" || cfg.AWS.SecretAccessKey == "" {
 		return nil, fmt.Errorf("aws.access_key_id and aws.secret_access_key are required")
+	}
+
+	// Validate LDAP configuration.
+	if cfg.LDAP.Enabled {
+		if cfg.LDAP.URL == "" {
+			return nil, fmt.Errorf("ldap.url is required when LDAP is enabled")
+		}
+		if cfg.LDAP.BindDN == "" || cfg.LDAP.BindPassword == "" {
+			return nil, fmt.Errorf("ldap.bind_dn and ldap.bind_password are required")
+		}
+		if cfg.LDAP.BaseDN == "" {
+			return nil, fmt.Errorf("ldap.base_dn is required")
+		}
+		if len(cfg.LDAP.GroupMapping) == 0 {
+			return nil, fmt.Errorf("ldap.group_mapping must define at least one role")
+		}
+		if cfg.LDAP.UserFilter == "" {
+			cfg.LDAP.UserFilter = "(sAMAccountName=%s)"
+		}
+		if cfg.LDAP.UsernameAttr == "" {
+			cfg.LDAP.UsernameAttr = "sAMAccountName"
+		}
+		if strings.HasPrefix(cfg.LDAP.URL, "ldap://") && !cfg.LDAP.StartTLS {
+			fmt.Println("WARNING: LDAP is configured with ldap:// but StartTLS is disabled. Credentials will be sent in cleartext.")
+		}
 	}
 
 	return cfg, nil

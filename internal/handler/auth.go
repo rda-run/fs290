@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 
 	"fs290/internal/auth"
@@ -33,6 +34,7 @@ func NewAuthHandler(
 // LoginPage renders the login form.
 func (h *AuthHandler) LoginPage(w http.ResponseWriter, r *http.Request) {
 	data := map[string]interface{}{
+		"LDAPEnabled":   h.ldap != nil,
 		"OIDCEnabled":   h.cfg.OIDC.Enabled,
 		"OIDCProviders": h.cfg.OIDC.Providers,
 	}
@@ -57,32 +59,42 @@ func (h *AuthHandler) LoginSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var user *model.User
+	var authMethod string
 
-	// Try local authentication first.
-	u, err := h.db.AuthenticateUser(username, password)
-	if err != nil {
-		h.renderLoginError(w, "Authentication error. Please try again.")
-		return
-	}
-	user = u
-
-	// Try LDAP if local auth failed and LDAP is enabled.
-	if user == nil && h.cfg.LDAP.Enabled && h.ldap != nil {
-		role, err := h.ldap.Authenticate(username, password)
-		if err != nil {
-			h.renderLoginError(w, "Authentication error. Please try again.")
-			return
-		}
-		if role != "" {
-			// Upsert the LDAP user in the database.
-			if err := h.db.CreateLDAPUser(username, role); err != nil {
-				h.renderLoginError(w, "Failed to create LDAP user.")
+	// Try LDAP first (if enabled).
+	if h.ldap != nil {
+		result, err := h.ldap.Authenticate(username, password)
+		if err == nil && result != nil {
+			// LDAP auth succeeded — check group membership.
+			role, allowed := h.ldap.ResolveRole(result.Groups)
+			if !allowed {
+				// User authenticated but is not in any mapped group.
+				h.renderLoginError(w, "Access denied: you are not in an authorized group.")
 				return
 			}
-			user, _ = h.db.GetUser(username)
+
+			// Auto-provision or update user.
+			_ = h.db.CreateLDAPUser(result.Username, role)
+			user, _ = h.db.GetUser(result.Username)
+			authMethod = "ldap"
 		}
 	}
 
+	// Local fallback — only for admin when LDAP is enabled.
+	if user == nil {
+		u, err := h.db.AuthenticateUser(username, password)
+		if err == nil && u != nil {
+			if h.ldap != nil && u.Role != "admin" {
+				// LDAP is enabled: block non-admin local users.
+				h.renderLoginError(w, "Local login is disabled. Use LDAP credentials.")
+				return
+			}
+			user = u
+			authMethod = "local"
+		}
+	}
+
+	// Both failed.
 	if user == nil || !user.Active {
 		h.renderLoginError(w, "Invalid username or password.")
 		return
@@ -98,6 +110,7 @@ func (h *AuthHandler) LoginSubmit(w http.ResponseWriter, r *http.Request) {
 	_ = h.db.LogAudit(model.AuditEntry{
 		Username:  user.Username,
 		Action:    "login",
+		Detail:    fmt.Sprintf("auth=%s", authMethod),
 		IPAddress: util.GetClientIP(r),
 	})
 
@@ -127,6 +140,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) renderLoginError(w http.ResponseWriter, msg string) {
 	data := map[string]interface{}{
 		"Error":         msg,
+		"LDAPEnabled":   h.ldap != nil,
 		"OIDCEnabled":   h.cfg.OIDC.Enabled,
 		"OIDCProviders": h.cfg.OIDC.Providers,
 	}

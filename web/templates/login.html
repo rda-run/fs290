@@ -42,7 +42,7 @@
       </div>
       <button type="submit" class="btn btn-primary w-100" style="justify-content:center;margin-top:.5rem;">
         <i data-lucide="log-in" style="width:15px;height:15px;"></i>
-        Sign In
+        Sign In {{if .LDAPEnabled}} with LDAP{{end}}
       </button>
     </form>
 
