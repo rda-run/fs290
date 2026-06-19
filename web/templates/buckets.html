@@ -3,6 +3,81 @@
 {{define "title"}}Buckets — FS290{{end}}
 
 {{define "content"}}
+<style>
+  .search-bar-wrapper {
+    position: relative;
+    max-width: 480px;
+    margin-bottom: 1.5rem;
+    transition: transform 0.2s ease;
+  }
+  .search-bar-wrapper:focus-within {
+    transform: translateY(-1px);
+  }
+  .search-bar-wrapper input {
+    background: var(--bg-card) !important;
+    border: 1px solid var(--border);
+  }
+  .search-bar-wrapper input:focus {
+    border-color: var(--color-green);
+    box-shadow: 0 0 0 3px rgba(0, 155, 58, 0.15), var(--shadow);
+  }
+  .search-bar-wrapper:focus-within i[data-lucide="search"] {
+    color: var(--color-green) !important;
+  }
+  .clear-btn {
+    position: absolute;
+    right: 0.8rem;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    padding: 0.2rem;
+    cursor: pointer;
+    color: var(--fg-muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    transition: background 0.15s, color 0.15s;
+  }
+  .clear-btn:hover {
+    background: var(--color-gray-200);
+    color: var(--fg);
+  }
+  [data-theme="dark"] .clear-btn:hover {
+    background: var(--color-asphalt-soft);
+  }
+  .empty-search-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    color: var(--fg-muted);
+    text-align: center;
+  }
+  .empty-search-state i {
+    color: var(--fg-muted);
+    opacity: 0.6;
+    margin-bottom: 0.75rem;
+  }
+  .empty-search-state h4 {
+    margin: 0 0 0.25rem;
+    font-size: 0.95rem;
+    color: var(--fg);
+  }
+  .empty-search-state p {
+    margin: 0;
+    font-size: 0.85rem;
+  }
+  .bucket-row {
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+  .bucket-row.hidden-row {
+    display: none !important;
+  }
+</style>
+
 <div class="page-header">
   <div>
     <h1 class="page-title">
@@ -31,6 +106,18 @@
 </div>
 {{end}}
 
+{{if .Buckets}}
+<div class="search-bar-wrapper">
+  <div style="position: relative; flex: 1;">
+    <i data-lucide="search" style="position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--fg-muted); pointer-events: none; transition: color 0.2s;"></i>
+    <input type="text" id="bucket-search" class="form-control" placeholder="Search buckets by name or label..." style="padding-left: 2.35rem; padding-right: 2.2rem; height: 38px; border-radius: var(--radius); transition: all 0.2s; font-size: 0.9rem; background: var(--bg-card); box-shadow: var(--shadow);">
+    <button id="search-clear" type="button" class="clear-btn" style="display: none;" title="Clear search">
+      <i data-lucide="x" style="width: 15px; height: 15px;"></i>
+    </button>
+  </div>
+</div>
+{{end}}
+
 <div class="card">
   <div class="table-responsive">
     <table class="table table-clickable" id="buckets-table">
@@ -45,7 +132,7 @@
       <tbody>
         {{if .Buckets}}
           {{range .Buckets}}
-          <tr onclick="window.location='/buckets/{{.Name}}/objects'" title="Browse {{.Name}}">
+          <tr class="bucket-row" data-name="{{.Name}}" data-label="{{.Label}}" onclick="window.location='/buckets/{{.Name}}/objects'" title="Browse {{.Name}}">
             <td>
               <div class="d-flex align-items-center gap-2">
                 <i data-lucide="database" style="width:16px;height:16px;color:var(--color-green);"></i>
@@ -69,6 +156,17 @@
             <td class="text-muted">{{formatDate .CreationDate}}</td>
           </tr>
           {{end}}
+          <tr id="empty-search-row" class="hidden">
+            <td colspan="4">
+              <div class="empty-search-state">
+                <div class="empty-state-icon">
+                  <i data-lucide="search" style="width:48px;height:48px;"></i>
+                </div>
+                <h4>No matching buckets</h4>
+                <p>No buckets match the search query "<span id="search-query-text" style="font-weight:600;color:var(--color-green);"></span>"</p>
+              </div>
+            </td>
+          </tr>
         {{else}}
           <tr>
             <td colspan="4">
@@ -88,7 +186,7 @@
 </div>
 
 {{if .Buckets}}
-<p class="text-muted" style="margin-top:.75rem;font-size:.8rem;">
+<p id="buckets-counter" class="text-muted" style="margin-top:.75rem;font-size:.8rem;">
   {{len .Buckets}} bucket{{if gt (len .Buckets) 1}}s{{end}} found &mdash; click a row to browse objects
 </p>
 {{end}}
@@ -96,7 +194,66 @@
 
 {{define "scripts"}}
 <script>
-  // Re-init Lucide after dynamic content
-  document.addEventListener('DOMContentLoaded', () => lucide.createIcons());
+  document.addEventListener('DOMContentLoaded', () => {
+    // Re-init Lucide after dynamic content
+    lucide.createIcons();
+
+    const searchInput = document.getElementById('bucket-search');
+    const clearBtn = document.getElementById('search-clear');
+    const emptyRow = document.getElementById('empty-search-row');
+    const queryTextSpan = document.getElementById('search-query-text');
+    const counterText = document.getElementById('buckets-counter');
+    const bucketRows = document.querySelectorAll('.bucket-row');
+
+    if (!searchInput) return;
+
+    const totalBuckets = bucketRows.length;
+
+    function filterBuckets() {
+      const query = searchInput.value.trim().toLowerCase();
+      
+      if (query.length > 0) {
+        clearBtn.style.display = 'flex';
+      } else {
+        clearBtn.style.display = 'none';
+      }
+
+      let visibleCount = 0;
+      bucketRows.forEach(row => {
+        const name = (row.getAttribute('data-name') || '').toLowerCase();
+        const label = (row.getAttribute('data-label') || '').toLowerCase();
+        
+        if (name.includes(query) || label.includes(query)) {
+          row.classList.remove('hidden-row');
+          visibleCount++;
+        } else {
+          row.classList.add('hidden-row');
+        }
+      });
+
+      if (visibleCount === 0 && totalBuckets > 0) {
+        queryTextSpan.textContent = searchInput.value.trim();
+        emptyRow.classList.remove('hidden');
+      } else {
+        emptyRow.classList.add('hidden');
+      }
+
+      if (counterText) {
+        if (query.length > 0) {
+          counterText.innerHTML = `${visibleCount} of ${totalBuckets} bucket${totalBuckets !== 1 ? 's' : ''} matched &mdash; click a row to browse objects`;
+        } else {
+          counterText.innerHTML = `${totalBuckets} bucket${totalBuckets !== 1 ? 's' : ''} found &mdash; click a row to browse objects`;
+        }
+      }
+    }
+
+    searchInput.addEventListener('input', filterBuckets);
+
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      filterBuckets();
+      searchInput.focus();
+    });
+  });
 </script>
 {{end}}
